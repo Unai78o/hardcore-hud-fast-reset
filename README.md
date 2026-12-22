@@ -6,6 +6,8 @@
 
 A lightweight, classic Minecraft-style **Hardcore HUD** and **Fast Automatic World Reset** mod built for solo, duo, or squad (up to 4 players) hardcore challenges — with **full support for modded bosses**.
 
+> *Inspired by the Hardcore Minecraft series by **Peereira7** & **Agustin51**.*
+
 ---
 
 ## Features
