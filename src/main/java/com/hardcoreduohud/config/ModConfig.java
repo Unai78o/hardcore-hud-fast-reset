@@ -253,8 +253,8 @@ public final class ModConfig {
                     .define("triesPrefix", "TRY: ");
 
             showPlayerDeaths = builder
-                    .comment("Display each player's total death count underneath their head in the HUD.")
-                    .define("showPlayerDeaths", true);
+                    .comment("Display each player's total death count underneath their head in the HUD (false by default since full stats are shown in the F8 Book).")
+                    .define("showPlayerDeaths", false);
 
             clearMinimapOnReset = builder
                     .comment("Automatically clear Xaero's WorldMap / Minimap and JourneyMap cached map data for the current server on world reset.")

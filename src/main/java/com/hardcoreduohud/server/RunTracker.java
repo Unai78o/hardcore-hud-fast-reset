@@ -315,6 +315,15 @@ public class RunTracker {
 
         if (state.timerRunning && (hasPlayers || !ModConfig.COMMON.onlyTickTimerWhenPlayersOnline.get())) {
             state.elapsedTicks++;
+            for (ServerPlayer online : server.getPlayerList().getPlayers()) {
+                PersistentRunState.PlayerSlot slot = findPlayerSlot(online);
+                if (slot != null) {
+                    slot.timePlayedTicks++;
+                    if (state.elapsedTicks > slot.bestRunTicks) {
+                        slot.bestRunTicks = state.elapsedTicks;
+                    }
+                }
+            }
         }
 
         tickCounter++;
@@ -395,11 +404,35 @@ public class RunTracker {
                     joinProtectedPlayers.remove(p.getUUID());
                     p.setInvulnerable(false);
                     p.setGameMode(GameType.SPECTATOR);
+                    if (!p.getUUID().equals(deadPlayer.getUUID())) {
+                        p.teleportTo(
+                                deadPlayer.serverLevel(),
+                                deadPlayer.getX(),
+                                deadPlayer.getY() + 1.5,
+                                deadPlayer.getZ(),
+                                deadPlayer.getYRot(),
+                                deadPlayer.getXRot()
+                        );
+                    }
                 }
 
                 scheduleWorldReset(server, deadPlayer.getGameProfile().getName());
             }
             return;
+        }
+
+        // Track mob & boss kills for the killer player
+        ServerPlayer killer = null;
+        if (event.getSource().getEntity() instanceof ServerPlayer sp) {
+            killer = sp;
+        } else if (entity.getKillCredit() instanceof ServerPlayer sp) {
+            killer = sp;
+        }
+        if (killer != null) {
+            PersistentRunState.PlayerSlot killerSlot = findPlayerSlot(killer);
+            if (killerSlot != null) {
+                killerSlot.mobsKilled++;
+            }
         }
 
         ResourceLocation key = BuiltInRegistries.ENTITY_TYPE.getKey(entity.getType());
@@ -425,6 +458,12 @@ public class RunTracker {
         }
 
         if (tracked && state.defeatedBosses.add(entityId)) {
+            if (killer != null) {
+                PersistentRunState.PlayerSlot killerSlot = findPlayerSlot(killer);
+                if (killerSlot != null) {
+                    killerSlot.bossesKilled++;
+                }
+            }
             state.save();
             broadcastState(server);
             Component msg = Component.literal("[Hardcore HUD] ")
@@ -611,6 +650,17 @@ public class RunTracker {
         }
     }
 
+    private static PersistentRunState.PlayerSlot findPlayerSlot(ServerPlayer player) {
+        String uuid = player.getUUID().toString();
+        String name = player.getGameProfile().getName();
+        for (PersistentRunState.PlayerSlot slot : state.players) {
+            if (uuid.equals(slot.uuid) || name.equalsIgnoreCase(slot.name)) {
+                return slot;
+            }
+        }
+        return null;
+    }
+
     private static void incrementPlayerDeaths(ServerPlayer player) {
         String uuid = player.getUUID().toString();
         String name = player.getGameProfile().getName();
@@ -700,7 +750,15 @@ public class RunTracker {
     public static HudSyncPayload buildPayload() {
         List<HudSyncPayload.PlayerEntry> playerEntries = new ArrayList<>();
         for (PersistentRunState.PlayerSlot slot : state.players) {
-            playerEntries.add(new HudSyncPayload.PlayerEntry(slot.name, slot.uuid, slot.deaths));
+            playerEntries.add(new HudSyncPayload.PlayerEntry(
+                    slot.name,
+                    slot.uuid,
+                    slot.deaths,
+                    slot.bossesKilled,
+                    slot.mobsKilled,
+                    slot.timePlayedTicks,
+                    slot.bestRunTicks
+            ));
         }
 
         List<HudSyncPayload.BossEntry> hudBosses = new ArrayList<>();

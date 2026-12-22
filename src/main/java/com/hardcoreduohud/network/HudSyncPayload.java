@@ -24,13 +24,40 @@ public record HudSyncPayload(
     public static final CustomPacketPayload.Type<HudSyncPayload> TYPE =
             new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(HardcoreDuoHudMod.MOD_ID, "hud_sync"));
 
-    public record PlayerEntry(String name, String uuid, int deaths) {
-        public static final StreamCodec<ByteBuf, PlayerEntry> STREAM_CODEC = StreamCodec.composite(
-                ByteBufCodecs.STRING_UTF8, PlayerEntry::name,
-                ByteBufCodecs.STRING_UTF8, PlayerEntry::uuid,
-                ByteBufCodecs.VAR_INT, PlayerEntry::deaths,
-                PlayerEntry::new
-        );
+    public record PlayerEntry(
+            String name,
+            String uuid,
+            int deaths,
+            int bossesKilled,
+            int mobsKilled,
+            long timePlayedTicks,
+            long bestRunTicks
+    ) {
+        public static final StreamCodec<ByteBuf, PlayerEntry> STREAM_CODEC = new StreamCodec<>() {
+            @Override
+            public PlayerEntry decode(ByteBuf buf) {
+                return new PlayerEntry(
+                        ByteBufCodecs.STRING_UTF8.decode(buf),
+                        ByteBufCodecs.STRING_UTF8.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf),
+                        ByteBufCodecs.VAR_INT.decode(buf),
+                        ByteBufCodecs.VAR_LONG.decode(buf),
+                        ByteBufCodecs.VAR_LONG.decode(buf)
+                );
+            }
+
+            @Override
+            public void encode(ByteBuf buf, PlayerEntry p) {
+                ByteBufCodecs.STRING_UTF8.encode(buf, p.name());
+                ByteBufCodecs.STRING_UTF8.encode(buf, p.uuid());
+                ByteBufCodecs.VAR_INT.encode(buf, p.deaths());
+                ByteBufCodecs.VAR_INT.encode(buf, p.bossesKilled());
+                ByteBufCodecs.VAR_INT.encode(buf, p.mobsKilled());
+                ByteBufCodecs.VAR_LONG.encode(buf, p.timePlayedTicks());
+                ByteBufCodecs.VAR_LONG.encode(buf, p.bestRunTicks());
+            }
+        };
     }
 
     public record BossEntry(String entityId, boolean defeated, float scaleOverride, float yOffsetOverride) {

@@ -5,6 +5,7 @@ import com.hardcoreduohud.config.ModConfig;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.neoforged.api.distmarker.Dist;
@@ -45,13 +46,22 @@ public class HardcoreDuoHudClient {
             "key.categories.hardcoreduohud"
     );
 
+    private static ModContainer clientModContainer;
+
     public HardcoreDuoHudClient(IEventBus modEventBus, ModContainer modContainer) {
+        clientModContainer = modContainer;
         modContainer.registerExtensionPoint(IConfigScreenFactory.class, ConfigurationScreen::new);
         ClientHudState.setWorldResetCallback(ClientWorldResetHandler::onWorldResetReceived);
         ClientHudState.setFastReconnectCallback(ClientWorldResetHandler::onFastReconnectReceived);
         modEventBus.addListener(this::onRegisterGuiLayers);
         modEventBus.addListener(this::onRegisterKeyMappings);
         NeoForge.EVENT_BUS.register(this);
+    }
+
+    public static void openConfigScreen(Screen parent) {
+        if (clientModContainer != null) {
+            Minecraft.getInstance().setScreen(new ConfigurationScreen(clientModContainer, parent));
+        }
     }
 
     private void onRegisterGuiLayers(RegisterGuiLayersEvent event) {
@@ -78,7 +88,7 @@ public class HardcoreDuoHudClient {
         }
         while (OPEN_CHECKLIST_KEY.consumeClick()) {
             if (mc.screen == null && mc.level != null) {
-                mc.setScreen(new BossChecklistScreen(null));
+                mc.setScreen(new HardcoreBookScreen(null));
             }
         }
         ClientWorldResetHandler.onClientTick(mc);

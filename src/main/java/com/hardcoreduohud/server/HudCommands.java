@@ -184,6 +184,10 @@ public class HudCommands {
                             s.defeatedBosses.clear();
                             for (PersistentRunState.PlayerSlot slot : s.players) {
                                 slot.deaths = 0;
+                                slot.bossesKilled = 0;
+                                slot.mobsKilled = 0;
+                                slot.timePlayedTicks = 0;
+                                slot.bestRunTicks = 0;
                             }
                             s.timerRunning = true;
                             s.save();
