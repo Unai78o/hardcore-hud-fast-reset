@@ -85,6 +85,13 @@ public final class FastInPlaceWorldResetter {
             Path worldRoot = server.getWorldPath(LevelResource.ROOT).normalize();
             wipeWorldContents(worldRoot);
 
+            // Recreate essential subdirectories expected by PlayerDataStorage / Stats / Advancements
+            // so saving player inventories on disconnect never fails with NoSuchFileException
+            Files.createDirectories(worldRoot.resolve("playerdata"));
+            Files.createDirectories(worldRoot.resolve("advancements"));
+            Files.createDirectories(worldRoot.resolve("stats"));
+            Files.createDirectories(worldRoot.resolve("data"));
+
             // 4. Replace WorldData with a fresh PrimaryLevelData using the new random seed
             PrimaryLevelData freshWorldData = new PrimaryLevelData(
                     freshSettings,

@@ -359,21 +359,7 @@ public class RunTracker {
     }
 
     public static void scheduleWorldReset(MinecraftServer server, String deadPlayerName) {
-        if (pendingInPlaceExecution) {
-            if (inPlaceDelayTicks > 0) {
-                inPlaceDelayTicks--;
-                return;
-            }
-            pendingInPlaceExecution = false;
-            boolean ok = FastInPlaceWorldResetter.performInPlaceReset(server);
-            if (!ok) {
-                // Fallback safely to restart mode if an incompatible mod prevented hot-reloading levels
-                triggerDedicatedRestartFallback(server);
-            }
-            return;
-        }
-
-        if (resetPending) {
+        if (resetPending || pendingInPlaceExecution) {
             return;
         }
         resetPending = true;
