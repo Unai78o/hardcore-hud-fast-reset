@@ -68,6 +68,10 @@ public final class FastInPlaceWorldResetter {
             );
 
             // 2. Unload and close all active dimensions to release region file locks
+            //    and clear cached PlayerList advancements & stats so they reset cleanly
+            server.getPlayerList().advancements.clear();
+            server.getPlayerList().stats.clear();
+
             List<ServerLevel> existingLevels = new ArrayList<>(server.levels.values());
             for (ServerLevel level : existingLevels) {
                 try {

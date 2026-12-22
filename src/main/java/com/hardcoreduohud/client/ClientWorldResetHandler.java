@@ -1,6 +1,7 @@
 package com.hardcoreduohud.client;
 
 import com.hardcoreduohud.HardcoreDuoHudMod;
+import com.hardcoreduohud.config.ModConfig;
 import com.hardcoreduohud.network.FastReconnectPayload;
 import com.hardcoreduohud.network.WorldResetPayload;
 import net.minecraft.FileUtil;
@@ -43,6 +44,7 @@ public final class ClientWorldResetHandler {
     private static ServerData pendingReconnectServer = null;
     private static int reconnectCountdownTicks = 0;
     private static int reconnectAttemptNumber = 1;
+    private static boolean pendingMapWipe = false;
 
     private ClientWorldResetHandler() {}
 
@@ -55,6 +57,7 @@ public final class ClientWorldResetHandler {
         pendingReconnectServer = currentServer;
         reconnectCountdownTicks = Math.max(40, payload.reconnectDelaySeconds() * 20);
         reconnectAttemptNumber = payload.nextAttemptNumber();
+        pendingMapWipe = ModConfig.CLIENT.clearMinimapOnReset.get();
 
         HardcoreDuoHudMod.LOGGER.info(
                 "Server is regenerating world for Attempt #{}. Auto-reconnecting to {} in {}s...",
@@ -125,6 +128,10 @@ public final class ClientWorldResetHandler {
             if (mc.level != null) {
                 return;
             }
+            if (pendingMapWipe) {
+                pendingMapWipe = false;
+                wipeMultiplayerMapCaches(mc, pendingReconnectServer.ip);
+            }
             if (reconnectCountdownTicks > 0) {
                 reconnectCountdownTicks--;
                 return;
@@ -193,6 +200,44 @@ public final class ClientWorldResetHandler {
                     );
                 }
             }
+        }
+    }
+
+    private static void wipeMultiplayerMapCaches(Minecraft mc, String serverIp) {
+        if (serverIp == null || serverIp.isBlank()) {
+            return;
+        }
+        try {
+            ServerAddress parsed = ServerAddress.parseString(serverIp);
+            String host = parsed.getHost().toLowerCase();
+            if (host.isBlank()) {
+                return;
+            }
+            Path gameDir = mc.gameDirectory.toPath().toAbsolutePath().normalize();
+            Path[] mapRoots = new Path[]{
+                    gameDir.resolve("xaero").resolve("world-map"),
+                    gameDir.resolve("xaero").resolve("minimap"),
+                    gameDir.resolve("XaeroWorldMap"),
+                    gameDir.resolve("XaeroWaypoints"),
+                    gameDir.resolve("journeymap").resolve("data").resolve("mp")
+            };
+
+            for (Path root : mapRoots) {
+                if (!Files.isDirectory(root)) continue;
+                try (Stream<Path> children = Files.list(root)) {
+                    children.forEach(entry -> {
+                        String name = entry.getFileName().toString().toLowerCase();
+                        if (name.contains(host)) {
+                            deleteDirectorySafely(root, entry);
+                        }
+                    });
+                } catch (IOException e) {
+                    HardcoreDuoHudMod.LOGGER.warn("Could not scan map cache directory {}", root, e);
+                }
+            }
+            HardcoreDuoHudMod.LOGGER.info("Cleared minimap/worldmap cache for server host '{}'.", host);
+        } catch (Exception e) {
+            HardcoreDuoHudMod.LOGGER.warn("Error clearing minimap/worldmap caches for {}", serverIp, e);
         }
     }
 

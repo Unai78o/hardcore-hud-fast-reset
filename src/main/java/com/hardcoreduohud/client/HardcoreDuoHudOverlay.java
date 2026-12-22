@@ -51,6 +51,7 @@ public final class HardcoreDuoHudOverlay {
     private static final int COLOR_SLOT_DARK = 0xFF373737;
     private static final int COLOR_SLOT_LIGHT = 0xFFFFFFFF;
     private static final int COLOR_NAME_TEXT = 0xFF3F3F3F;
+    private static final int COLOR_DEATHS_TEXT = 0xFFB02020;
     private static final int COLOR_LABEL_TEXT = 0xFFFFFFFF;
     private static final int COLOR_VALUE_YELLOW = 0xFFFFFF55;
 
@@ -245,6 +246,9 @@ public final class HardcoreDuoHudOverlay {
     private static void drawLargePlayerColumn(GuiGraphics g, Minecraft mc, int x, int y, HudSyncPayload.PlayerEntry player) {
         String name = player == null ? "" : player.name();
         String uuidStr = player == null ? "" : player.uuid();
+        int deaths = player == null ? 0 : player.deaths();
+        boolean showDeaths = ModConfig.CLIENT.showPlayerDeaths.get() && player != null && !name.isBlank();
+
         drawInsetSlot(g, x, y, PLAYER_SLOT_SIZE, PLAYER_SLOT_SIZE);
 
         PlayerSkin skin = resolvePlayerSkin(mc, name, uuidStr);
@@ -258,16 +262,28 @@ public final class HardcoreDuoHudOverlay {
         Font font = mc.font;
         int textWidth = font.width(displayName);
         float maxWidth = PLAYER_SLOT_SIZE + 4.0f;
-        float textScale = Math.min(0.75f, maxWidth / Math.max(1, textWidth));
+        float textScale = Math.min(showDeaths ? 0.68f : 0.75f, maxWidth / Math.max(1, textWidth));
 
         PoseStack pose = g.pose();
-        pose.pushPose();
         float centerX = x + PLAYER_SLOT_SIZE / 2.0f;
-        float textY = y + PLAYER_SLOT_SIZE + 5.0f;
+        float textY = showDeaths ? (y + PLAYER_SLOT_SIZE + 2.0f) : (y + PLAYER_SLOT_SIZE + 5.0f);
+
+        pose.pushPose();
         pose.translate(centerX, textY, 0);
         pose.scale(textScale, textScale, 1.0f);
         g.drawString(font, displayName, -textWidth / 2, 0, COLOR_NAME_TEXT, false);
         pose.popPose();
+
+        if (showDeaths) {
+            String deathText = "\u2620 " + deaths;
+            int deathW = font.width(deathText);
+            float deathScale = 0.68f;
+            pose.pushPose();
+            pose.translate(centerX, y + PLAYER_SLOT_SIZE + 9.0f, 0);
+            pose.scale(deathScale, deathScale, 1.0f);
+            g.drawString(font, deathText, -deathW / 2, 0, COLOR_DEATHS_TEXT, false);
+            pose.popPose();
+        }
     }
 
     /**
@@ -282,6 +298,8 @@ public final class HardcoreDuoHudOverlay {
 
         String name = player == null ? "" : player.name();
         String uuidStr = player == null ? "" : player.uuid();
+        int deaths = player == null ? 0 : player.deaths();
+        boolean showDeaths = ModConfig.CLIENT.showPlayerDeaths.get() && player != null && !name.isBlank();
 
         if (player != null && (!name.isBlank() || !uuidStr.isBlank())) {
             PlayerSkin skin = resolvePlayerSkin(mc, name, uuidStr);
@@ -292,11 +310,11 @@ public final class HardcoreDuoHudOverlay {
             }
         }
 
-        String displayName = (name == null || name.isBlank()) ? "---" : name;
+        String displayName = (name == null || name.isBlank()) ? "---" : (showDeaths ? name + " \u2620" + deaths : name);
         Font font = mc.font;
         int textWidth = font.width(displayName);
-        float maxWidth = PLAYER_SLOT_SIZE + 2.0f;
-        float textScale = Math.min(0.58f, maxWidth / Math.max(1, textWidth));
+        float maxWidth = PLAYER_SLOT_SIZE + 4.0f;
+        float textScale = Math.min(0.55f, maxWidth / Math.max(1, textWidth));
 
         PoseStack pose = g.pose();
         pose.pushPose();

@@ -24,10 +24,11 @@ public record HudSyncPayload(
     public static final CustomPacketPayload.Type<HudSyncPayload> TYPE =
             new CustomPacketPayload.Type<>(ResourceLocation.fromNamespaceAndPath(HardcoreDuoHudMod.MOD_ID, "hud_sync"));
 
-    public record PlayerEntry(String name, String uuid) {
+    public record PlayerEntry(String name, String uuid, int deaths) {
         public static final StreamCodec<ByteBuf, PlayerEntry> STREAM_CODEC = StreamCodec.composite(
                 ByteBufCodecs.STRING_UTF8, PlayerEntry::name,
                 ByteBufCodecs.STRING_UTF8, PlayerEntry::uuid,
+                ByteBufCodecs.VAR_INT, PlayerEntry::deaths,
                 PlayerEntry::new
         );
     }

@@ -182,10 +182,13 @@ public class HudCommands {
                             s.attempts = 1;
                             s.elapsedTicks = 0;
                             s.defeatedBosses.clear();
+                            for (PersistentRunState.PlayerSlot slot : s.players) {
+                                slot.deaths = 0;
+                            }
                             s.timerRunning = true;
                             s.save();
                             RunTracker.broadcastState(ctx.getSource().getServer());
-                            ctx.getSource().sendSuccess(() -> Component.literal("Progreso reiniciado por completo (Intento #1, 0:00:00)."), true);
+                            ctx.getSource().sendSuccess(() -> Component.literal("Progreso reiniciado por completo (Intento #1, 00:00, 0 muertes)."), true);
                             return 1;
                         }))
                 .then(Commands.literal("resetworld")

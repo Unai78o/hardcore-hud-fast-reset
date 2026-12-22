@@ -46,6 +46,8 @@ public final class ModConfig {
         public final ModConfigSpec.IntValue dedicatedResetExitCode;
         public final ModConfigSpec.IntValue autoOpenLanPort;
         public final ModConfigSpec.BooleanValue pauseTimerOnPlayerDeath;
+        public final ModConfigSpec.BooleanValue playThunderOnDeath;
+        public final ModConfigSpec.BooleanValue joinProtectionUntilMove;
         public final ModConfigSpec.BooleanValue showHealthBelowNameAndTab;
         public final ModConfigSpec.BooleanValue onlyTickTimerWhenPlayersOnline;
         public final ModConfigSpec.ConfigValue<String> timeLabel;
@@ -160,6 +162,14 @@ public final class ModConfig {
                     .comment("Automatically pause the timer when any player dies.")
                     .define("pauseTimerOnPlayerDeath", true);
 
+            playThunderOnDeath = builder
+                    .comment("Play a dramatic thunder sound for all players whenever someone dies.")
+                    .define("playThunderOnDeath", true);
+
+            joinProtectionUntilMove = builder
+                    .comment("Grant infinite spawn/join invulnerability (and prevent mob aggro) until the player moves or attacks.")
+                    .define("joinProtectionUntilMove", true);
+
             showHealthBelowNameAndTab = builder
                     .comment("Automatically show player health below nameplates (20 ❤) and hearts in the Tab player list.")
                     .define("showHealthBelowNameAndTab", true);
@@ -195,6 +205,8 @@ public final class ModConfig {
         public final ModConfigSpec.DoubleValue triesTextScale;
         public final ModConfigSpec.BooleanValue compactStatStyle;
         public final ModConfigSpec.ConfigValue<String> triesPrefix;
+        public final ModConfigSpec.BooleanValue showPlayerDeaths;
+        public final ModConfigSpec.BooleanValue clearMinimapOnReset;
         public final ModConfigSpec.BooleanValue showDefeatedBorder;
 
         private Client(ModConfigSpec.Builder builder) {
@@ -239,6 +251,14 @@ public final class ModConfig {
             triesPrefix = builder
                     .comment("Prefix used before the attempt number in compact style (default: \"TRY: \").")
                     .define("triesPrefix", "TRY: ");
+
+            showPlayerDeaths = builder
+                    .comment("Display each player's total death count underneath their head in the HUD.")
+                    .define("showPlayerDeaths", true);
+
+            clearMinimapOnReset = builder
+                    .comment("Automatically clear Xaero's WorldMap / Minimap and JourneyMap cached map data for the current server on world reset.")
+                    .define("clearMinimapOnReset", true);
 
             showDefeatedBorder = builder
                     .comment("If true, draws a subtle green highlight inside defeated boss slots in addition to full color.")

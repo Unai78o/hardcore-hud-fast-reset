@@ -29,12 +29,14 @@ public class PersistentRunState {
     public static class PlayerSlot {
         public String name = "";
         public String uuid = "";
+        public int deaths = 0;
 
         public PlayerSlot() {}
 
         public PlayerSlot(String name, String uuid) {
             this.name = name == null ? "" : name;
             this.uuid = uuid == null ? "" : uuid;
+            this.deaths = 0;
         }
     }
 

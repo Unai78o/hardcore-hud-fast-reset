@@ -14,19 +14,26 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket;
+import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.storage.LevelResource;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.scores.DisplaySlot;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.Scoreboard;
 import net.minecraft.world.scores.criteria.ObjectiveCriteria;
 import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.entity.living.LivingChangeTargetEvent;
 import net.neoforged.neoforge.event.entity.living.LivingDeathEvent;
+import net.neoforged.neoforge.event.entity.living.LivingIncomingDamageEvent;
+import net.neoforged.neoforge.event.entity.player.AttackEntityEvent;
 import net.neoforged.neoforge.event.entity.player.PlayerEvent;
 import net.neoforged.neoforge.event.server.ServerStartedEvent;
 import net.neoforged.neoforge.event.server.ServerStoppedEvent;
@@ -43,6 +50,9 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.UUID;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.stream.Stream;
 
 public class RunTracker {
@@ -58,6 +68,8 @@ public class RunTracker {
     private static Path pendingDedicatedWorldDelete = null;
     private static Path pendingDedicatedServerDir = null;
     private static boolean pendingDedicatedReset = false;
+
+    private static final Map<UUID, Vec3> joinProtectedPlayers = new ConcurrentHashMap<>();
 
     public static PersistentRunState getState() {
         return state;
@@ -76,6 +88,7 @@ public class RunTracker {
         pendingDedicatedWorldDelete = null;
         pendingDedicatedServerDir = null;
         pendingDedicatedReset = false;
+        joinProtectedPlayers.clear();
 
         ServerLevel overworld = server.overworld();
         if (overworld != null) {
@@ -202,12 +215,64 @@ public class RunTracker {
         setupHealthScoreboards(server);
         syncPlayerHealthScore(server, player);
 
+        if (ModConfig.COMMON.joinProtectionUntilMove.get() && !resetPending) {
+            joinProtectedPlayers.put(player.getUUID(), player.position());
+            player.setInvulnerable(true);
+            player.displayClientMessage(
+                    Component.translatable("message.hardcoreduohud.join_protection_active")
+                            .withStyle(ChatFormatting.AQUA),
+                    true
+            );
+        }
+
         boolean changed = assignPlayerSlotIfNeeded(player);
         if (changed) {
             state.save();
             broadcastState(server);
         } else {
             PacketDistributor.sendToPlayer(player, buildPayload());
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerLoggedOut(PlayerEvent.PlayerLoggedOutEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            if (joinProtectedPlayers.remove(player.getUUID()) != null) {
+                player.setInvulnerable(false);
+            }
+        }
+    }
+
+    @SubscribeEvent
+    public void onLivingIncomingDamage(LivingIncomingDamageEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player && joinProtectedPlayers.containsKey(player.getUUID())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public void onLivingChangeTarget(LivingChangeTargetEvent event) {
+        if (event.getNewAboutToBeSetTarget() instanceof ServerPlayer player
+                && joinProtectedPlayers.containsKey(player.getUUID())) {
+            event.setCanceled(true);
+        }
+    }
+
+    @SubscribeEvent
+    public void onPlayerAttack(AttackEntityEvent event) {
+        if (event.getEntity() instanceof ServerPlayer player) {
+            clearJoinProtection(player);
+        }
+    }
+
+    private static void clearJoinProtection(ServerPlayer player) {
+        if (joinProtectedPlayers.remove(player.getUUID()) != null) {
+            player.setInvulnerable(false);
+            player.displayClientMessage(
+                    Component.translatable("message.hardcoreduohud.join_protection_ended")
+                            .withStyle(ChatFormatting.GREEN),
+                    true
+            );
         }
     }
 
@@ -253,6 +318,26 @@ public class RunTracker {
         }
 
         tickCounter++;
+
+        // Check join-protected players for movement (infinite protection until they move)
+        if (!joinProtectedPlayers.isEmpty()) {
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                Vec3 joinPos = joinProtectedPlayers.get(player.getUUID());
+                if (joinPos != null) {
+                    if (player.position().distanceToSqr(joinPos) > 0.04) {
+                        clearJoinProtection(player);
+                    } else if (tickCounter % 20 == 0) {
+                        player.setInvulnerable(true);
+                        player.displayClientMessage(
+                                Component.translatable("message.hardcoreduohud.join_protection_active")
+                                        .withStyle(ChatFormatting.AQUA),
+                                true
+                        );
+                    }
+                }
+            }
+        }
+
         if (tickCounter % 20 == 0 && hasPlayers) {
             broadcastState(server);
         }
@@ -273,11 +358,23 @@ public class RunTracker {
         }
 
         if (entity instanceof ServerPlayer deadPlayer) {
+            boolean firstDeathInAttempt = !resetPending;
+            if (firstDeathInAttempt) {
+                incrementPlayerDeaths(deadPlayer);
+            }
+
             if (ModConfig.COMMON.pauseTimerOnPlayerDeath.get() && state.timerRunning) {
                 state.timerRunning = false;
                 state.save();
                 broadcastState(server);
                 HardcoreDuoHudMod.LOGGER.info("Paused Hardcore Duo timer after {} died.", deadPlayer.getScoreboardName());
+            } else if (firstDeathInAttempt) {
+                state.save();
+                broadcastState(server);
+            }
+
+            if (firstDeathInAttempt && ModConfig.COMMON.playThunderOnDeath.get()) {
+                playDeathThunderForAll(server);
             }
 
             if (ModConfig.COMMON.autoResetWorldOnDeath.get()) {
@@ -286,13 +383,17 @@ public class RunTracker {
                 deadPlayer.setHealth(deadPlayer.getMaxHealth());
                 deadPlayer.clearFire();
                 deadPlayer.removeAllEffects();
+                joinProtectedPlayers.remove(deadPlayer.getUUID());
+                deadPlayer.setInvulnerable(false);
 
-                if (!resetPending) {
+                if (firstDeathInAttempt) {
                     Component deathCause = deadPlayer.getCombatTracker().getDeathMessage();
                     server.getPlayerList().broadcastSystemMessage(deathCause, false);
                 }
 
                 for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+                    joinProtectedPlayers.remove(p.getUUID());
+                    p.setInvulnerable(false);
                     p.setGameMode(GameType.SPECTATOR);
                 }
 
@@ -492,6 +593,40 @@ public class RunTracker {
         }
     }
 
+    private static void playDeathThunderForAll(MinecraftServer server) {
+        long seed = server.overworld() != null ? server.overworld().getRandom().nextLong() : 0L;
+        for (ServerPlayer p : server.getPlayerList().getPlayers()) {
+            p.connection.send(new ClientboundSoundPacket(
+                    BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.LIGHTNING_BOLT_THUNDER),
+                    SoundSource.WEATHER,
+                    p.getX(), p.getY(), p.getZ(),
+                    1.0f, 0.9f, seed
+            ));
+            p.connection.send(new ClientboundSoundPacket(
+                    BuiltInRegistries.SOUND_EVENT.wrapAsHolder(SoundEvents.LIGHTNING_BOLT_IMPACT),
+                    SoundSource.WEATHER,
+                    p.getX(), p.getY(), p.getZ(),
+                    0.65f, 1.0f, seed
+            ));
+        }
+    }
+
+    private static void incrementPlayerDeaths(ServerPlayer player) {
+        String uuid = player.getUUID().toString();
+        String name = player.getGameProfile().getName();
+        for (PersistentRunState.PlayerSlot slot : state.players) {
+            if (uuid.equals(slot.uuid) || name.equalsIgnoreCase(slot.name)) {
+                slot.deaths += 1;
+                return;
+            }
+        }
+        if (state.players.size() < PersistentRunState.MAX_PLAYERS) {
+            PersistentRunState.PlayerSlot created = new PersistentRunState.PlayerSlot(name, uuid);
+            created.deaths = 1;
+            state.players.add(created);
+        }
+    }
+
     private static boolean assignPlayerSlotIfNeeded(ServerPlayer player) {
         String uuid = player.getUUID().toString();
         String name = player.getGameProfile().getName();
@@ -565,7 +700,7 @@ public class RunTracker {
     public static HudSyncPayload buildPayload() {
         List<HudSyncPayload.PlayerEntry> playerEntries = new ArrayList<>();
         for (PersistentRunState.PlayerSlot slot : state.players) {
-            playerEntries.add(new HudSyncPayload.PlayerEntry(slot.name, slot.uuid));
+            playerEntries.add(new HudSyncPayload.PlayerEntry(slot.name, slot.uuid, slot.deaths));
         }
 
         List<HudSyncPayload.BossEntry> hudBosses = new ArrayList<>();
