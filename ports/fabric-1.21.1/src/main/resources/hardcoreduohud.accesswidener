@@ -1,0 +1,10 @@
+accessWidener v2 named
+accessible field net/minecraft/server/MinecraftServer worldData Lnet/minecraft/world/level/storage/WorldData;
+mutable field net/minecraft/server/MinecraftServer worldData Lnet/minecraft/world/level/storage/WorldData;
+accessible field net/minecraft/server/MinecraftServer levels Ljava/util/Map;
+accessible field net/minecraft/server/MinecraftServer progressListenerFactory Lnet/minecraft/server/level/progress/ChunkProgressListenerFactory;
+accessible field net/minecraft/server/MinecraftServer storageSource Lnet/minecraft/world/level/storage/LevelStorageSource$LevelStorageAccess;
+accessible method net/minecraft/server/MinecraftServer createLevels (Lnet/minecraft/server/level/progress/ChunkProgressListener;)V
+accessible method net/minecraft/server/MinecraftServer prepareLevels (Lnet/minecraft/server/level/progress/ChunkProgressListener;)V
+accessible field net/minecraft/server/players/PlayerList stats Ljava/util/Map;
+accessible field net/minecraft/server/players/PlayerList advancements Ljava/util/Map;

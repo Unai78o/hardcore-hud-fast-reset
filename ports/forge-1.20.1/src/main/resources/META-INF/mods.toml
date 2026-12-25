@@ -1,0 +1,25 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="MIT"
+
+[[mods]]
+modId="hardcoreduohud"
+version="1.2.0"
+displayName="Hardcore HUD & Fast Reset"
+logoFile="logo.png"
+authors="Unai780"
+description='''Classic Minecraft-style Hardcore HUD (1-4 players, timer, attempts, 3D boss tracker), illustrated Hardcore Guidebook (F8) with player stats, modded boss checklist & settings, and fast automatic world reset on death with full support for modded bosses.'''
+
+[[dependencies.hardcoreduohud]]
+    modId="forge"
+    mandatory=true
+    versionRange="[47.0.0,)"
+    ordering="NONE"
+    side="BOTH"
+
+[[dependencies.hardcoreduohud]]
+    modId="minecraft"
+    mandatory=true
+    versionRange="[1.20.1,1.21)"
+    ordering="NONE"
+    side="BOTH"

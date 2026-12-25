@@ -1,0 +1,28 @@
+{
+  "schemaVersion": 1,
+  "id": "hardcoreduohud",
+  "version": "${version}",
+  "name": "Hardcore HUD & Fast Reset",
+  "description": "Classic Minecraft-style Hardcore HUD (1-4 players, timer, tries, 3D boss slots), illustrated Hardcore Guidebook (F8) with full support for modded bosses, health below nameplates & Tab hearts, and fast automatic world reset on death.",
+  "authors": [
+    "Unai780"
+  ],
+  "license": "MIT",
+  "icon": "logo.png",
+  "environment": "*",
+  "entrypoints": {
+    "main": [
+      "com.hardcoreduohud.HardcoreDuoHudMod"
+    ],
+    "client": [
+      "com.hardcoreduohud.client.HardcoreDuoHudClient"
+    ]
+  },
+  "accessWidener": "hardcoreduohud.accesswidener",
+  "depends": {
+    "fabricloader": ">=0.14.21",
+    "minecraft": "~1.20.1",
+    "java": ">=17",
+    "fabric-api": "*"
+  }
+}
